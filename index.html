@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Vault — Password Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0d10;
+    --panel:#11151a;
+    --panel-2:#161b22;
+    --line:#22272e;
+    --text:#e6edf3;
+    --muted:#8b96a3;
+    --accent:#7ee787;
+    --accent-2:#79c0ff;
+    --warn:#ffa657;
+    --danger:#ff7b72;
+    --radius:14px;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:radial-gradient(1200px 800px at 80% -10%, rgba(126,231,135,.08), transparent 60%),
+               radial-gradient(900px 600px at -10% 110%, rgba(121,192,255,.08), transparent 60%),
+               var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  code,kbd,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+  button{font-family:inherit}
+  input,textarea,select{font-family:inherit}
+
+  /* shell */
+  .app{
+    max-width:1080px;
+    margin:0 auto;
+    padding:32px 24px 64px;
+    min-height:100%;
+  }
+  header.brand{
+    display:flex;align-items:center;justify-content:space-between;
+    padding-bottom:24px;border-bottom:1px solid var(--line);
+    margin-bottom:24px;
+  }
+  .brand .logo{
+    display:flex;align-items:center;gap:12px;
+  }
+  .brand .logo .dot{
+    width:36px;height:36px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#0b0d10;font-weight:700;
+    box-shadow:0 6px 24px rgba(126,231,135,.25);
+  }
+  .brand h1{margin:0;font-size:18px;letter-spacing:.2px}
+  .brand .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .session{
+    display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;
+  }
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;border-radius:999px;background:var(--panel-2);
+    border:1px solid var(--line);font-size:12px;
+  }
+  .pill .blip{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+  /* lock screen */
+  .lockscreen{
+    max-width:420px;margin:80px auto 0;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:28px;
+    box-shadow:0 30px 60px rgba(0,0,0,.4);
+  }
+  .lockscreen h2{margin:0 0 4px;font-size:22px}
+  .lockscreen p.muted{color:var(--muted);font-size:14px;margin:0 0 20px;line-height:1.5}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;letter-spacing:.3px;text-transform:uppercase}
+  .field input,.field textarea,.field select{
+    width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);outline:none;font-size:14px;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .field input:focus,.field textarea:focus,.field select:focus{
+    border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(121,192,255,.15);
+  }
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--text);padding:10px 14px;border-radius:10px;cursor:pointer;
+    font-size:14px;font-weight:500;letter-spacing:.2px;
+    transition:transform .04s ease, background .15s ease, border-color .15s ease;
+  }
+  .btn:hover{background:#1b212a}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{
+    background:linear-gradient(180deg,#22c55e,#16a34a);
+    border-color:transparent;color:#06140b;
+  }
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn.ghost{background:transparent}
+  .btn.danger{border-color:rgba(255,123,114,.4);color:#ffb1ab}
+  .btn.danger:hover{background:rgba(255,123,114,.08)}
+
+  /* layout */
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:20px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px;
+  }
+  .card h3{margin:0 0 12px;font-size:14px;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+  .toolbar{
+    display:flex;gap:10px;flex-wrap:wrap;
+    margin-bottom:14px;align-items:center;
+  }
+  .toolbar .grow{flex:1;min-width:200px}
+  .toolbar input[type="search"]{
+    width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--text);outline:none;font-size:14px;
+  }
+
+  /* list */
+  ul.creds{list-style:none;margin:0;padding:0}
+  ul.creds li{
+    border:1px solid var(--line);border-radius:12px;padding:14px;
+    margin-bottom:10px;background:var(--panel-2);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    transition:border-color .15s ease;
+  }
+  ul.creds li:hover{border-color:#2c333d}
+  .cred-main{display:flex;align-items:center;gap:12px;min-width:0}
+  .avatar{
+    width:40px;height:40px;border-radius:10px;flex:0 0 40px;
+    display:grid;place-items:center;font-weight:700;font-size:14px;color:#0b0d10;
+  }
+  .cred-text{min-width:0}
+  .cred-text .site{font-weight:600;font-size:15px;display:flex;gap:8px;align-items:center}
+  .cred-text .meta{color:var(--muted);font-size:12.5px;margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55ch;
+  }
+  .tag{
+    display:inline-block;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;
+    padding:2px 7px;border-radius:999px;background:#1b212a;color:var(--muted);
+    border:1px solid var(--line);
+  }
+  .cred-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .iconbtn{
+    appearance:none;border:1px solid var(--line);background:transparent;color:var(--text);
+    width:34px;height:34px;border-radius:9px;cursor:pointer;display:grid;place-items:center;
+  }
+  .iconbtn:hover{background:var(--panel-2)}
+  .iconbtn svg{width:16px;height:16px}
+  .empty{color:var(--muted);text-align:center;padding:32px 12px;font-size:14px}
+
+  /* dialog */
+  dialog{
+    border:1px solid var(--line);border-radius:14px;padding:0;
+    background:var(--panel);color:var(--text);
+    max-width:520px;width:calc(100% - 32px);
+  }
+  dialog::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
+  dialog .dialog-head{padding:18px 20px;border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  dialog .dialog-body{padding:18px 20px}
+  dialog .dialog-foot{padding:14px 20px;border-top:1px solid var(--line);
+    display:flex;justify-content:flex-end;gap:10px;
+  }
+
+  /* toast */
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 14px;font-size:13px;color:var(--text);
+    box-shadow:0 12px 30px rgba(0,0,0,.35);z-index:50;
+    opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,-6px)}
+  .toast.error{border-color:rgba(255,123,114,.4)}
+  .toast.warn{border-color:rgba(255,166,87,.4)}
+
+  /* sidebar info */
+  .stat{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:6px 0;border-bottom:1px dashed var(--line)}
+  .stat:last-child{border:0}
+  .stat b{color:var(--text);font-weight:600}
+  .info{font-size:12.5px;color:var(--muted);line-height:1.6}
+  details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+  details + details{margin-top:10px}
+  details summary{cursor:pointer;font-size:13px;color:var(--text);font-weight:500}
+
+  .badge-strong{
+    background:linear-gradient(135deg,var(--accent),#22c55e);
+    color:#06140b;font-weight:700;font-size:11px;padding:2px 8px;border-radius:999px;
+  }
+  .badge-weak{
+    background:rgba(255,123,114,.18);
+    color:#ffb1ab;font-weight:700;font-size:11px;padding:2px 8px;border-radius:999px;
+    border:1px solid rgba(255,123,114,.35);
+  }
+  .pwfield{position:relative}
+  .pwfield input{padding-right:96px;font-family:"JetBrains Mono",monospace}
+  .pwfield .gen{
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    background:var(--panel);border:1px solid var(--line);
+    color:var(--text);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer;
+  }
+  .pwfield .gen:hover{background:#1b212a}
+
+  hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Lock screen (shown when no session) -->
+  <section id="lockscreen" class="lockscreen" hidden>
+    <h2 id="lockTitle">Unlock vault</h2>
+    <p class="muted" id="lockSubtitle">Enter your master password to decrypt your local vault.</p>
+    <form id="lockForm">
+      <div class="field">
+        <label for="masterPw">Master password</label>
+        <input id="masterPw" type="password" autocomplete="current-password" required minlength="6">
+      </div>
+      <div class="field" id="confirmRow" hidden>
+        <label for="masterPwConfirm">Confirm master password</label>
+        <input id="masterPwConfirm" type="password" autocomplete="new-password" minlength="6">
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="lockSubmit">Unlock</button>
+        <button class="btn ghost" type="button" id="resetVault">Reset vault</button>
+      </div>
+      <p class="info" style="margin-top:14px">
+        We never send your password anywhere. PBKDF2-HMAC-SHA256, 310k iterations, 256-bit AES-GCM.
+        The encrypted blob lives in <code>localStorage</code>.
+      </p>
+    </form>
+  </section>
+
+  <!-- Main app (after unlock) -->
+  <main id="app" hidden>
+    <header class="brand">
+      <div class="logo">
+        <div class="dot">V</div>
+        <div>
+          <h1>Vault</h1>
+          <div class="sub">Encrypted local password manager</div>
+        </div>
+      </div>
+      <div class="session">
+        <span class="pill"><span class="blip"></span> Unlocked</span>
+        <button class="btn" id="lockBtn" title="Lock the vault">Lock</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="toolbar">
+          <div class="grow">
+            <input id="search" type="search" placeholder="Search by site, username, category, or notes…" autocomplete="off">
+          </div>
+          <button class="btn primary" id="addBtn">+ Add credential</button>
+        </div>
+        <ul class="creds" id="credList"></ul>
+        <div id="emptyState" class="empty" hidden>
+          No credentials yet. Click <b>+ Add credential</b> to get started.
+        </div>
+      </section>
+
+      <aside style="display:flex;flex-direction:column;gap:16px">
+        <section class="card">
+          <h3>Vault</h3>
+          <div class="stat"><span>Credentials</span><b id="statCount">0</b></div>
+          <div class="stat"><span>Cipher</span><b>AES-GCM-256</b></div>
+          <div class="stat"><span>KDF</span><b>PBKDF2-SHA256</b></div>
+          <div class="stat"><span>Iterations</span><b>310,000</b></div>
+        </section>
+
+        <section class="card">
+          <h3>Backup</h3>
+          <div class="actions">
+            <button class="btn" id="exportBtn">Download .enc</button>
+            <button class="btn" id="importBtn">Import .enc</button>
+          </div>
+          <p class="info" style="margin-top:12px">
+            Files are interchangeable with the Java CLI export format
+            (<code>v1.&lt;iters&gt;.&lt;salt&gt;.&lt;iv&gt;.&lt;ct&gt;</code>).
+          </p>
+        </section>
+
+        <section class="card">
+          <h3>Help</h3>
+          <details open><summary>Where is my data stored?</summary>
+            <p class="info">Encrypted, in your browser's <code>localStorage</code>. Nothing is sent to any server. Clearing site data wipes your vault.</p>
+          </details>
+          <details><summary>I forgot my master password.</summary>
+            <p class="info">There is no recovery. By design, only your master password can decrypt the vault.</p>
+          </details>
+          <details><summary>Round-tripping with the CLI</summary>
+            <p class="info">Use <b>Download .enc</b> here, then place the file as <code>vault_export.enc</code> next to <code>PasswordManager.java</code> and choose <i>Import Vault</i> in the CLI.</p>
+          </details>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Add/edit dialog -->
+  <dialog id="editDialog">
+    <form id="editForm" method="dialog">
+      <div class="dialog-head">
+        <strong id="editTitle">Add credential</strong>
+        <button type="button" class="iconbtn" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="f-site">Site / app</label>
+          <input id="f-site" required>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="f-user">Username</label>
+            <input id="f-user" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-cat">Category</label>
+            <input id="f-cat" placeholder="e.g. work, finance">
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-pw">Password</label>
+          <div class="pwfield">
+            <input id="f-pw" type="password" autocomplete="new-password">
+            <button class="gen" type="button" id="genBtn" title="Generate strong password">Generate</button>
+          </div>
+          <div class="info" id="strengthHint" style="margin-top:6px"></div>
+        </div>
+        <div class="field">
+          <label for="f-notes">Notes</label>
+          <textarea id="f-notes" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" id="saveBtn" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Reveal dialog -->
+  <dialog id="revealDialog">
+    <div class="dialog-head">
+      <strong>Password</strong>
+      <button type="button" class="iconbtn" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label>For</label>
+        <input id="reveal-site" disabled>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="pwfield">
+          <input id="reveal-pw" class="mono" readonly>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" type="button" id="copyPw">Copy</button>
+      <button class="btn ghost" type="button" data-close>Close</button>
+    </div>
+  </dialog>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ============================================================
+   Vault — frontend that mirrors the Java VaultCrypto format.
+   Wire format: v1.<iterations>.<saltB64>.<ivB64>.<ciphertextB64>
+   ============================================================ */
+
+const PBKDF2_ITERATIONS = 310_000;
+const SALT_BYTES = 16;
+const IV_BYTES   = 12;
+const KEY_BITS   = 256;
+const STORAGE_KEY = 'vault.v1';
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function b64enc(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+function b64dec(str) {
+  const bin = atob(str);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function randomBytes(n) {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return b;
+}
+
+async function deriveKey(password, salt, iterations) {
+  const baseKey = await crypto.subtle.importKey(
+    'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+  );
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations, hash:'SHA-256' },
+    baseKey,
+    { name:'AES-GCM', length:KEY_BITS },
+    false,
+    ['encrypt','decrypt']
+  );
+}
+
+async function encryptVault(plaintext, password) {
+  const salt = randomBytes(SALT_BYTES);
+  const iv   = randomBytes(IV_BYTES);
+  const key  = await deriveKey(password, salt, PBKDF2_ITERATIONS);
+  const ct   = new Uint8Array(await crypto.subtle.encrypt(
+    { name:'AES-GCM', iv },
+    key,
+    enc.encode(plaintext),
+  ));
+  return ['v1', PBKDF2_ITERATIONS, b64enc(salt), b64enc(iv), b64enc(ct)].join('.');
+}
+
+async function decryptVault(blob, password) {
+  const parts = blob.trim().split('.');
+  if (parts.length !== 5 || parts[0] !== 'v1') throw new Error('Unsupported vault format');
+  const iters = parseInt(parts[1], 10);
+  const salt  = b64dec(parts[2]);
+  const iv    = b64dec(parts[3]);
+  const ct    = b64dec(parts[4]);
+  const key   = await deriveKey(password, salt, iters);
+  const pt    = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, ct);
+  return dec.decode(pt);
+}
+
+/* ----- state ----- */
+let masterPassword = null;
+let credentials = [];
+let editingId = null;
+
+/* ----- helpers ----- */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+function uid() {
+  const a = new Uint8Array(8);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2,'0')).join('');
+}
+function toast(msg, kind='') {
+  const el = $('#toast');
+  el.className = 'toast show ' + kind;
+  el.textContent = msg;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function avatarColor(seed) {
+  let h = 0;
+  for (let i=0;i<seed.length;i++) h = (h*31 + seed.charCodeAt(i)) & 0xffff;
+  const hue = h % 360;
+  return `linear-gradient(135deg,hsl(${hue},70%,75%),hsl(${(hue+40)%360},70%,55%))`;
+}
+
+function pwScore(pw) {
+  if (!pw) return { label:'—', cls:'' };
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  if (s >= 4) return { label:'strong', cls:'badge-strong' };
+  if (s >= 2) return { label:'ok', cls:'' };
+  return { label:'weak', cls:'badge-weak' };
+}
+
+function generatePassword(len=20) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  const buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  let out = '';
+  for (let i=0;i<len;i++) out += chars[buf[i] % chars.length];
+  return out;
+}
+
+/* ----- persistence ----- */
+async function saveVault() {
+  const json = JSON.stringify(credentials);
+  const blob = await encryptVault(json, masterPassword);
+  localStorage.setItem(STORAGE_KEY, blob);
+}
+function hasVault() { return !!localStorage.getItem(STORAGE_KEY); }
+
+/* ----- ui: lock ----- */
+function showLock() {
+  $('#lockscreen').hidden = false;
+  $('#app').hidden = true;
+  if (hasVault()) {
+    $('#lockTitle').textContent = 'Unlock vault';
+    $('#lockSubtitle').textContent = 'Enter your master password to decrypt your local vault.';
+    $('#confirmRow').hidden = true;
+    $('#lockSubmit').textContent = 'Unlock';
+  } else {
+    $('#lockTitle').textContent = 'Create a vault';
+    $('#lockSubtitle').textContent = 'Choose a master password. We never store it; remember it carefully.';
+    $('#confirmRow').hidden = false;
+    $('#lockSubmit').textContent = 'Create vault';
+  }
+  setTimeout(() => $('#masterPw').focus(), 50);
+}
+function showApp() {
+  $('#lockscreen').hidden = true;
+  $('#app').hidden = false;
+  render();
+}
+
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pw = $('#masterPw').value;
+  if (!pw) return;
+  if (!hasVault()) {
+    if (pw !== $('#masterPwConfirm').value) {
+      toast('Passwords do not match', 'error');
+      return;
+    }
+    masterPassword = pw;
+    credentials = [];
+    await saveVault();
+    showApp();
+    toast('Vault created');
+  } else {
+    try {
+      const blob = localStorage.getItem(STORAGE_KEY);
+      const json = await decryptVault(blob, pw);
+      credentials = JSON.parse(json);
+      masterPassword = pw;
+      showApp();
+      toast('Unlocked');
+    } catch (err) {
+      toast('Wrong password', 'error');
+    }
+  }
+  $('#masterPw').value = '';
+  $('#masterPwConfirm').value = '';
+});
+
+$('#resetVault').addEventListener('click', () => {
+  if (!confirm('This permanently deletes your local encrypted vault. Continue?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  credentials = [];
+  masterPassword = null;
+  showLock();
+  toast('Vault reset', 'warn');
+});
+
+$('#lockBtn').addEventListener('click', () => {
+  masterPassword = null;
+  credentials = [];
+  showLock();
+});
+
+/* ----- ui: list & search ----- */
+function render() {
+  const q = $('#search').value.toLowerCase().trim();
+  const filtered = q
+    ? credentials.filter(c =>
+        (c.site||'').toLowerCase().includes(q) ||
+        (c.username||'').toLowerCase().includes(q) ||
+        (c.category||'').toLowerCase().includes(q) ||
+        (c.notes||'').toLowerCase().includes(q))
+    : credentials;
+  $('#statCount').textContent = credentials.length;
+  const list = $('#credList');
+  list.innerHTML = '';
+  if (filtered.length === 0) {
+    $('#emptyState').hidden = false;
+    $('#emptyState').textContent = credentials.length === 0
+      ? 'No credentials yet. Click + Add credential to get started.'
+      : 'No credentials match your search.';
+    return;
+  }
+  $('#emptyState').hidden = true;
+  for (const c of filtered) {
+    const li = document.createElement('li');
+    const initials = (c.site||'?').slice(0,2).toUpperCase();
+    const score = pwScore(c.password);
+    li.innerHTML = `
+      <div class="cred-main">
+        <div class="avatar" style="background:${avatarColor(c.site||'?')}">${initials}</div>
+        <div class="cred-text">
+          <div class="site">
+            ${escapeHtml(c.site||'(unnamed)')}
+            ${c.category ? `<span class="tag">${escapeHtml(c.category)}</span>` : ''}
+            ${score.cls ? `<span class="${score.cls}">${score.label}</span>` : ''}
+          </div>
+          <div class="meta">${escapeHtml(c.username || '—')}${c.notes ? ' · ' + escapeHtml(c.notes) : ''}</div>
+        </div>
+      </div>
+      <div class="cred-actions">
+        <button class="iconbtn" data-act="copy-user" data-id="${c.id}" title="Copy username">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        </button>
+        <button class="iconbtn" data-act="copy-pw" data-id="${c.id}" title="Copy password">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11V7a2 2 0 0 0-2-2h-3.17l-1.84-1.84A2 2 0 0 0 12.59 3H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/><path d="M16 16h6"/><path d="M19 13v6"/></svg>
+        </button>
+        <button class="iconbtn" data-act="reveal" data-id="${c.id}" title="Reveal password">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button class="iconbtn" data-act="edit" data-id="${c.id}" title="Edit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+        </button>
+        <button class="iconbtn" data-act="delete" data-id="${c.id}" title="Delete">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+    `;
+    list.appendChild(li);
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+$('#search').addEventListener('input', render);
+
+/* ----- ui: actions on list items ----- */
+$('#credList').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const c = credentials.find(x => x.id === id);
+  if (!c) return;
+  switch (btn.dataset.act) {
+    case 'copy-user':
+      await navigator.clipboard.writeText(c.username || '');
+      toast('Username copied');
+      break;
+    case 'copy-pw':
+      await navigator.clipboard.writeText(c.password || '');
+      toast('Password copied — clipboard auto-clears in 30s');
+      setTimeout(()=>navigator.clipboard.writeText('').catch(()=>{}), 30_000);
+      break;
+    case 'reveal':
+      $('#reveal-site').value = c.site;
+      $('#reveal-pw').value = c.password;
+      $('#revealDialog').showModal();
+      break;
+    case 'edit':
+      openEdit(c);
+      break;
+    case 'delete':
+      if (!confirm(`Delete credential for "${c.site}"?`)) return;
+      credentials = credentials.filter(x => x.id !== id);
+      await saveVault();
+      render();
+      toast('Deleted');
+      break;
+  }
+});
+
+/* ----- ui: add/edit dialog ----- */
+$('#addBtn').addEventListener('click', () => openEdit(null));
+function openEdit(c) {
+  editingId = c?.id ?? null;
+  $('#editTitle').textContent = c ? 'Edit credential' : 'Add credential';
+  $('#f-site').value  = c?.site ?? '';
+  $('#f-user').value  = c?.username ?? '';
+  $('#f-cat').value   = c?.category ?? '';
+  $('#f-pw').value    = c?.password ?? '';
+  $('#f-notes').value = c?.notes ?? '';
+  updateStrengthHint();
+  $('#editDialog').showModal();
+  setTimeout(() => $('#f-site').focus(), 50);
+}
+$('#editForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const site = $('#f-site').value.trim();
+  if (!site) return;
+  const obj = {
+    id: editingId ?? uid(),
+    site,
+    username: $('#f-user').value.trim(),
+    password: $('#f-pw').value,
+    category: $('#f-cat').value.trim(),
+    notes:    $('#f-notes').value.trim(),
+  };
+  if (editingId) {
+    credentials = credentials.map(x => x.id === editingId ? obj : x);
+  } else {
+    credentials.push(obj);
+  }
+  await saveVault();
+  render();
+  $('#editDialog').close();
+  toast(editingId ? 'Updated' : 'Saved');
+});
+$('#genBtn').addEventListener('click', () => {
+  $('#f-pw').type = 'text';
+  $('#f-pw').value = generatePassword(20);
+  updateStrengthHint();
+});
+$('#f-pw').addEventListener('input', updateStrengthHint);
+function updateStrengthHint() {
+  const s = pwScore($('#f-pw').value);
+  const hint = $('#strengthHint');
+  if (!s.label || s.label === '—') { hint.textContent = ''; return; }
+  hint.innerHTML = `Strength: <span class="${s.cls}">${s.label}</span>`;
+}
+
+/* close handlers for any dialog */
+document.addEventListener('click', e => {
+  const close = e.target.closest('[data-close]');
+  if (close) close.closest('dialog').close();
+});
+
+/* ----- reveal dialog ----- */
+$('#copyPw').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('#reveal-pw').value);
+  toast('Copied');
+});
+
+/* ----- export / import ----- */
+$('#exportBtn').addEventListener('click', async () => {
+  const json = JSON.stringify(credentials);
+  const blob = await encryptVault(json, masterPassword);
+  const a = document.createElement('a');
+  const file = new Blob([blob], { type:'application/octet-stream' });
+  a.href = URL.createObjectURL(file);
+  a.download = 'vault_export.enc';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Downloaded vault_export.enc');
+});
+
+$('#importBtn').addEventListener('click', async () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.enc,.txt';
+  input.addEventListener('change', async () => {
+    const file = input.files[0]; if (!file) return;
+    const text = await file.text();
+    const pw = prompt('Master password for the import file:');
+    if (!pw) return;
+    try {
+      const json = await decryptVault(text, pw);
+      const imported = JSON.parse(json);
+      const merge = confirm('Merge with existing vault? (Cancel = replace)');
+      const normalised = imported.map(c => ({ id: c.id ?? uid(), ...c }));
+      credentials = merge ? credentials.concat(normalised) : normalised;
+      await saveVault();
+      render();
+      toast(`Imported ${imported.length} credential(s)`);
+    } catch (err) {
+      toast('Import failed: wrong password or corrupted file', 'error');
+    }
+  });
+  input.click();
+});
+
+/* ----- boot ----- */
+showLock();
+</script>
+</body>
+</html>
